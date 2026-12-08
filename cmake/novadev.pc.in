@@ -1,0 +1,11 @@
+prefix=@PC_PREFIX@
+libdir=@PC_LIBDIR@
+includedir=@PC_INCLUDEDIR@
+
+Name: @PC_NAME@
+Description: @PC_DESCRIPTION@
+URL: @PC_URL@
+Version: @PC_VERSION@
+Cflags: -I${includedir}@PC_CFLAGS_EXTRA@
+Libs: -L${libdir} -l@PC_LIBNAME@
+Libs.private: @PC_LIBS_PRIVATE@

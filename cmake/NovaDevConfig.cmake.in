@@ -1,0 +1,38 @@
+# CMake package configuration for libNovaDev.
+#
+# Imported targets:
+#   NovaDev::novadev  - preferred variant (shared if it was built)
+#   NovaDev::shared   - shared library (if installed)
+#   NovaDev::static   - static library (if installed; defines NOVA_STATIC)
+#
+# Set NovaDev_USE_STATIC to ON before find_package() to make
+# NovaDev::novadev refer to the static library.
+
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(Threads)
+
+include("${CMAKE_CURRENT_LIST_DIR}/NovaDevTargets.cmake")
+
+if(NOT TARGET NovaDev::novadev)
+  if(NovaDev_USE_STATIC AND TARGET NovaDev::static)
+    set(_nova_target NovaDev::static)
+  elseif(TARGET NovaDev::@NOVA_CONFIG_DEFAULT_KIND@)
+    set(_nova_target NovaDev::@NOVA_CONFIG_DEFAULT_KIND@)
+  elseif(TARGET NovaDev::shared)
+    set(_nova_target NovaDev::shared)
+  else()
+    set(_nova_target NovaDev::static)
+  endif()
+  if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.18)
+    add_library(NovaDev::novadev ALIAS ${_nova_target})
+  else()
+    add_library(NovaDev::novadev INTERFACE IMPORTED)
+    set_target_properties(NovaDev::novadev PROPERTIES INTERFACE_LINK_LIBRARIES ${_nova_target})
+  endif()
+  unset(_nova_target)
+endif()
+
+set(NovaDev_MODULES "@NOVA_ENABLED_MODULES@")
+check_required_components(NovaDev)

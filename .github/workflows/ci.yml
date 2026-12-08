@@ -1,0 +1,215 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Version consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_version.py
+
+  linux:
+    name: Linux ${{ matrix.cc }} ${{ matrix.build_type }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+        build_type: [Debug, Release]
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cc == 'gcc' && 'g++' || 'clang++' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build valgrind locales && sudo locale-gen de_DE.UTF-8
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DNOVA_WARNINGS_AS_ERRORS=ON -DNOVA_BUILD_BENCHMARKS=ON
+      - name: Build
+        run: cmake --build build
+      - name: Test (shared + static)
+        run: ctest --test-dir build --output-on-failure
+      - name: Valgrind
+        if: matrix.build_type == 'Debug'
+        run: |
+          for t in build/tests/test_*-shared build/tests/test_*-static; do
+            case "$t" in *panic*) continue;; esac
+            valgrind --error-exitcode=9 --leak-check=full --errors-for-leak-kinds=definite,indirect -q "$t" >/dev/null
+          done
+      - name: Install and consume (CMake + pkg-config)
+        run: sh scripts/test_install.sh build "$RUNNER_TEMP/install-test"
+      - name: Benchmarks (smoke)
+        if: matrix.build_type == 'Release'
+        run: ./build/benchmarks/bench_core
+
+  sanitizers:
+    name: Sanitizer ${{ matrix.sanitize }} (${{ matrix.cc }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cc: clang, cxx: clang++, sanitize: "address,undefined" }
+          - { cc: gcc, cxx: g++, sanitize: "address,undefined" }
+          - { cc: clang, cxx: clang++, sanitize: "thread" }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DNOVA_WARNINGS_AS_ERRORS=ON "-DNOVA_SANITIZE=${{ matrix.sanitize }}"
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  single-variant:
+    name: Linux ${{ matrix.variant }}-only build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [shared, static]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DNOVA_WARNINGS_AS_ERRORS=ON
+          -DNOVA_BUILD_SHARED=${{ matrix.variant == 'shared' && 'ON' || 'OFF' }}
+          -DNOVA_BUILD_STATIC=${{ matrix.variant == 'static' && 'ON' || 'OFF' }}
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - run: sh scripts/test_install.sh build "$RUNNER_TEMP/install-test"
+
+  no-stacktrace:
+    name: Linux without stack traces
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - run: cmake -S . -B build -G Ninja -DNOVA_WARNINGS_AS_ERRORS=ON -DNOVA_ENABLE_STACKTRACE=OFF
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  meson:
+    name: Meson (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: pip install meson ninja
+      - name: Set up MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Configure
+        run: meson setup build -Ddefault_library=both -Dwarnings_as_errors=true
+      - run: meson compile -C build
+      - run: meson test -C build --print-errorlogs
+
+  macos:
+    name: macOS ${{ matrix.build_type }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DNOVA_WARNINGS_AS_ERRORS=ON
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+      - name: AddressSanitizer + UBSan
+        if: matrix.build_type == 'Debug'
+        run: |
+          cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DNOVA_WARNINGS_AS_ERRORS=ON -DNOVA_SANITIZE=address,undefined
+          cmake --build build-asan --parallel
+          ctest --test-dir build-asan --output-on-failure
+      - run: sh scripts/test_install.sh build "$RUNNER_TEMP/install-test"
+
+  windows-msvc:
+    name: Windows MSVC ${{ matrix.arch }} ${{ matrix.build_type }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, Win32]
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -A ${{ matrix.arch }} -DNOVA_WARNINGS_AS_ERRORS=ON
+      - name: Build
+        run: cmake --build build --config ${{ matrix.build_type }} --parallel
+      - name: Test
+        run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
+      - name: Install and consume
+        shell: bash
+        run: |
+          cmake --install build --config ${{ matrix.build_type }} --prefix "$RUNNER_TEMP/prefix"
+          cmake -S tests/consumer -B consumer -A ${{ matrix.arch }} -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix"
+          cmake --build consumer --config ${{ matrix.build_type }}
+          PATH="$RUNNER_TEMP/prefix/bin:$PATH" ./consumer/${{ matrix.build_type }}/consumer.exe
+          ./consumer/${{ matrix.build_type }}/consumer_static.exe
+
+  windows-asan:
+    name: Windows MSVC AddressSanitizer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -A x64 -DNOVA_SANITIZE=address
+      - run: cmake --build build --config Debug --parallel
+      - run: ctest --test-dir build -C Debug --output-on-failure
+
+  windows-mingw:
+    name: Windows MinGW-w64 (MSYS2 UCRT64)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+      - run: cmake -S . -B build -G Ninja -DNOVA_WARNINGS_AS_ERRORS=ON
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+
+  freebsd:
+    name: FreeBSD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test in a FreeBSD VM
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          prepare: pkg install -y cmake ninja pkgconf
+          run: |
+            cmake -S . -B build -G Ninja -DNOVA_WARNINGS_AS_ERRORS=ON
+            cmake --build build
+            ctest --test-dir build --output-on-failure
+            sh scripts/test_install.sh build /tmp/install-test

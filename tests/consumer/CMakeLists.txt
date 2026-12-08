@@ -1,0 +1,15 @@
+# Out-of-tree consumer used to verify the installed CMake package.
+#   cmake -S tests/consumer -B <dir> -DCMAKE_PREFIX_PATH=<install prefix> [-DNovaDev_USE_STATIC=ON]
+cmake_minimum_required(VERSION 3.16)
+project(NovaDevConsumer LANGUAGES C)
+find_package(NovaDev 0.1 REQUIRED)
+add_executable(consumer main.c)
+target_link_libraries(consumer PRIVATE NovaDev::novadev)
+if(TARGET NovaDev::static)
+  add_executable(consumer_static main.c)
+  target_link_libraries(consumer_static PRIVATE NovaDev::static)
+endif()
+if(TARGET NovaDev::shared)
+  add_executable(consumer_shared main.c)
+  target_link_libraries(consumer_shared PRIVATE NovaDev::shared)
+endif()

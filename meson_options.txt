@@ -1,0 +1,5 @@
+option('tests', type: 'boolean', value: true, description: 'Build the test suite')
+option('examples', type: 'boolean', value: true, description: 'Build the examples')
+option('benchmarks', type: 'boolean', value: false, description: 'Build the benchmarks')
+option('stacktrace', type: 'feature', value: 'auto', description: 'Native stack traces in error records')
+option('warnings_as_errors', type: 'boolean', value: false, description: 'Treat warnings as errors (alias of werror for the library only)')
