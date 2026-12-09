@@ -103,6 +103,12 @@ modules = {
     'src/strings/cstr.c',
     'src/strings/utf8.c',
   ),
+  'collections': files(
+    'src/collections/array.c',
+    'src/collections/deque.c',
+    'src/collections/list.c',
+    'src/collections/hashmap.c',
+  ),
 }
 # Public header of each module (in dependency order).
 module_headers = {
@@ -110,6 +116,7 @@ module_headers = {
   'errors': 'errors.h',
   'memory': 'memory.h',
   'strings': 'strings.h',
+  'collections': 'collections.h',
 }
 lib_sources = []
 foreach name, srcs : modules

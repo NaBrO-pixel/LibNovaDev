@@ -322,6 +322,9 @@ NOVA_INLINE bool nova_is_power_of_two(size_t x)
     return x != 0 && (x & (x - 1)) == 0;
 }
 
+/** "No position" / "not found" result of index-returning functions. */
+#define NOVA_NPOS ((size_t)-1)
+
 /** Round x up to a multiple of align (a power of two).
  *  @return true on overflow. */
 NOVA_INLINE bool nova_size_align_up(size_t x, size_t align, size_t *out)

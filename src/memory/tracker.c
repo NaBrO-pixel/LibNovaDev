@@ -288,7 +288,10 @@ static void nova_tracker_free_cb(void *ctx, void *ptr, size_t size, size_t align
         return;
     }
     if (t->flags & NOVA_TRACKER_LEAKS) {
-        nova_tracker_erase(t, nova_tracker_lookup(t, ptr));
+        nova_tracker_entry *e = nova_tracker_lookup(t, ptr);
+        if (e != NULL) { /* always found here: validated above */
+            nova_tracker_erase(t, e);
+        }
     }
     nova_tracker_note_free(t, size);
     nova__mutex_unlock(&t->lock);
@@ -317,8 +320,8 @@ static void *nova_tracker_realloc_cb(void *ctx, void *ptr, size_t old_size, size
         return NULL;
     }
     /* Remove the record while the block is in flux; restore on failure. */
-    if (t->flags & NOVA_TRACKER_LEAKS) {
-        e = nova_tracker_lookup(t, ptr);
+    e = (t->flags & NOVA_TRACKER_LEAKS) ? nova_tracker_lookup(t, ptr) : NULL;
+    if (e != NULL) { /* always found here: validated above */
         seq = e->seq;
         depth = e->depth;
         if (t->stacks != NULL) {

@@ -162,6 +162,15 @@ nova_module(strings
   HEADERS include/novadev/strings.h
   DEPENDS core errors)
 
+nova_module(collections
+  SOURCES
+    src/collections/array.c
+    src/collections/deque.c
+    src/collections/list.c
+    src/collections/hashmap.c
+  HEADERS include/novadev/collections.h
+  DEPENDS core errors)
+
 nova_resolve_modules()
 
 # Umbrella header listing exactly the enabled modules.

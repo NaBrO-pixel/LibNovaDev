@@ -332,7 +332,7 @@ NOVA_TEST(pool_alloc_free_reuse)
         NT_CHECK(nova_pool_owns(p, objs[i]));
     }
     NT_CHECK(!nova_pool_owns(p, (char *)objs[0] + 1));
-    NT_CHECK(!nova_pool_owns(p, &st));
+    NT_CHECK(!nova_pool_owns(p, &i));
     nova_pool_stats(p, &st);
     NT_CHECK_INT(st.blocks_in_use, 1000);
     NT_CHECK(st.bytes_reserved >= 1000 * sizeof(nt_obj));
