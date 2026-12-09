@@ -181,6 +181,8 @@ static nova_status nova__parse_magnitude(const char *s, size_t n, size_t i, uint
     unsigned base = 10;
     uint64_t acc = 0;
     bool any = false, last_was_digit = false, overflow = false;
+    uint64_t cutoff;
+    unsigned cutlim;
 
     if (n - i >= 2 && s[i] == '0') {
         char p = nova__ascii_lower(s[i + 1]);
@@ -191,6 +193,9 @@ static nova_status nova__parse_magnitude(const char *s, size_t n, size_t i, uint
             i += 2;
         }
     }
+    /* acc * base + d <= limit  <=>  acc < cutoff || (acc == cutoff && d <= cutlim) */
+    cutoff = limit / base;
+    cutlim = (unsigned)(limit % base);
     for (; i < n; i++) {
         int d;
         if (s[i] == '_') {
@@ -206,7 +211,7 @@ static nova_status nova__parse_magnitude(const char *s, size_t n, size_t i, uint
             return NOVA_ERR_PARSE;
         }
         /* Keep scanning after an overflow so that syntax errors win. */
-        if (overflow || acc > (limit - (uint64_t)d) / base) {
+        if (overflow || acc > cutoff || (acc == cutoff && (unsigned)d > cutlim)) {
             overflow = true;
         } else {
             acc = acc * base + (uint64_t)d;
@@ -268,9 +273,23 @@ static uint64_t nova__load64(const unsigned char *p)
     return v;
 }
 
+#if defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__)
+#  include <intrin.h>
+#  pragma intrinsic(_umul128)
+#endif
+
+/* 64x64 -> 128-bit multiply, folded with xor. The native and portable
+ * versions compute identical results. */
 static uint64_t nova__mum(uint64_t a, uint64_t b)
 {
-    /* 64x64 -> 128-bit multiply, folded with xor. Portable implementation. */
+#if defined(__SIZEOF_INT128__)
+    __extension__ typedef unsigned __int128 nova__u128;
+    nova__u128 r = (nova__u128)a * b;
+    return (uint64_t)r ^ (uint64_t)(r >> 64);
+#elif defined(_MSC_VER) && defined(_M_X64) && !defined(__clang__)
+    uint64_t hi, lo = _umul128(a, b, &hi);
+    return lo ^ hi;
+#else
     uint64_t a_lo = a & 0xFFFFFFFFu, a_hi = a >> 32;
     uint64_t b_lo = b & 0xFFFFFFFFu, b_hi = b >> 32;
     uint64_t p0 = a_lo * b_lo, p1 = a_lo * b_hi, p2 = a_hi * b_lo, p3 = a_hi * b_hi;
@@ -278,6 +297,7 @@ static uint64_t nova__mum(uint64_t a, uint64_t b)
     uint64_t lo = (p0 & 0xFFFFFFFFu) | (mid << 32);
     uint64_t hi = p3 + (p1 >> 32) + (p2 >> 32) + (mid >> 32);
     return lo ^ hi;
+#endif
 }
 
 uint64_t nova__hash64(const void *data, size_t n, uint64_t seed)

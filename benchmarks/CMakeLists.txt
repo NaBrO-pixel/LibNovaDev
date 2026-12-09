@@ -1,6 +1,27 @@
-# Benchmarks are added together with the modules they measure (Phase 2+).
-# Phase 1 provides a micro-benchmark of the error and configuration paths.
-add_executable(bench_core bench_core.c)
-target_link_libraries(bench_core PRIVATE NovaDev::novadev)
-set_target_properties(bench_core PROPERTIES C_STANDARD 11 C_EXTENSIONS OFF)
-nova_apply_test_warnings(bench_core)
+# Micro-benchmarks. Each module's benchmark is built when the module is.
+function(nova_add_bench name)
+  cmake_parse_arguments(B "" "" "MODULES" ${ARGN})
+  foreach(mod IN LISTS B_MODULES)
+    if(NOT mod IN_LIST NOVA_ENABLED_MODULES)
+      return()
+    endif()
+  endforeach()
+  add_executable(${name} ${name}.c)
+  target_link_libraries(${name} PRIVATE NovaDev::novadev)
+  set_target_properties(${name} PROPERTIES C_STANDARD 11 C_EXTENSIONS OFF)
+  nova_apply_test_warnings(${name})
+endfunction()
+
+nova_add_bench(bench_core)
+nova_add_bench(bench_memory MODULES memory)
+nova_add_bench(bench_strings MODULES strings)
+nova_add_bench(bench_collections MODULES collections)
+
+# Standard-library baseline for comparison (needs a C++ compiler).
+include(CheckLanguage)
+check_language(CXX)
+if(CMAKE_CXX_COMPILER)
+  enable_language(CXX)
+  add_executable(bench_cxx_baseline bench_cxx_baseline.cpp)
+  set_target_properties(bench_cxx_baseline PROPERTIES CXX_STANDARD 11 CXX_EXTENSIONS OFF)
+endif()

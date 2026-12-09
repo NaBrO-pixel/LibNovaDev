@@ -8,6 +8,23 @@
 
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
 #  define _POSIX_C_SOURCE 200809L
+/* Time `body` (which performs `ops` operations, including any per-run
+ * setup/teardown it needs) NB_REPEATS times; report median ns per op. */
+#define NB_RUN_BULK(name, ops, body)                                                    \
+    do {                                                                                \
+        uint64_t nb_samples_[NB_REPEATS];                                               \
+        int nb_r_;                                                                      \
+        for (nb_r_ = 0; nb_r_ < NB_REPEATS; nb_r_++) {                                  \
+            uint64_t nb_t0_ = nb_now_ns();                                              \
+            body;                                                                       \
+            nb_samples_[nb_r_] = nb_now_ns() - nb_t0_;                                  \
+        }                                                                               \
+        qsort(nb_samples_, NB_REPEATS, sizeof(uint64_t), nb_cmp_u64);                   \
+        printf("%-44s %10.1f ns/op  (%llu ops x %d runs, median)\n", name,              \
+               (double)nb_samples_[NB_REPEATS / 2] / (double)(ops),                     \
+               (unsigned long long)(ops), NB_REPEATS);                                  \
+    } while (0)
+
 #endif
 
 #include <stdint.h>
@@ -34,6 +51,23 @@ static inline uint64_t nb_now_ns(void)
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
 }
+/* Time `body` (which performs `ops` operations, including any per-run
+ * setup/teardown it needs) NB_REPEATS times; report median ns per op. */
+#define NB_RUN_BULK(name, ops, body)                                                    \
+    do {                                                                                \
+        uint64_t nb_samples_[NB_REPEATS];                                               \
+        int nb_r_;                                                                      \
+        for (nb_r_ = 0; nb_r_ < NB_REPEATS; nb_r_++) {                                  \
+            uint64_t nb_t0_ = nb_now_ns();                                              \
+            body;                                                                       \
+            nb_samples_[nb_r_] = nb_now_ns() - nb_t0_;                                  \
+        }                                                                               \
+        qsort(nb_samples_, NB_REPEATS, sizeof(uint64_t), nb_cmp_u64);                   \
+        printf("%-44s %10.1f ns/op  (%llu ops x %d runs, median)\n", name,              \
+               (double)nb_samples_[NB_REPEATS / 2] / (double)(ops),                     \
+               (unsigned long long)(ops), NB_REPEATS);                                  \
+    } while (0)
+
 #endif
 
 /* Prevent the optimiser from discarding benchmarked work. */
@@ -64,6 +98,23 @@ static inline int nb_cmp_u64(const void *a, const void *b)
         printf("%-44s %10.1f ns/op  (%llu ops x %d runs, median)\n", name,              \
                (double)nb_samples_[NB_REPEATS / 2] / (double)(iters),                   \
                (unsigned long long)(iters), NB_REPEATS);                                \
+    } while (0)
+
+/* Time `body` (which performs `ops` operations, including any per-run
+ * setup/teardown it needs) NB_REPEATS times; report median ns per op. */
+#define NB_RUN_BULK(name, ops, body)                                                    \
+    do {                                                                                \
+        uint64_t nb_samples_[NB_REPEATS];                                               \
+        int nb_r_;                                                                      \
+        for (nb_r_ = 0; nb_r_ < NB_REPEATS; nb_r_++) {                                  \
+            uint64_t nb_t0_ = nb_now_ns();                                              \
+            body;                                                                       \
+            nb_samples_[nb_r_] = nb_now_ns() - nb_t0_;                                  \
+        }                                                                               \
+        qsort(nb_samples_, NB_REPEATS, sizeof(uint64_t), nb_cmp_u64);                   \
+        printf("%-44s %10.1f ns/op  (%llu ops x %d runs, median)\n", name,              \
+               (double)nb_samples_[NB_REPEATS / 2] / (double)(ops),                     \
+               (unsigned long long)(ops), NB_REPEATS);                                  \
     } while (0)
 
 #endif
