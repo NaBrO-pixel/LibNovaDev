@@ -134,7 +134,7 @@ nova_module(core REQUIRED
     src/core/platform.c
     src/core/allocator.c
     src/core/config.c
-  HEADERS include/novadev/core.h include/novadev/novadev.h
+  HEADERS include/novadev/core.h
   DEPENDS errors)
 
 nova_module(errors REQUIRED
@@ -144,7 +144,31 @@ nova_module(errors REQUIRED
   HEADERS include/novadev/errors.h
   DEPENDS core)
 
+nova_module(memory
+  SOURCES
+    src/memory/heap.c
+    src/memory/arena.c
+    src/memory/pool.c
+    src/memory/tracker.c
+  HEADERS include/novadev/memory.h
+  DEPENDS core errors)
+
 nova_resolve_modules()
+
+# Umbrella header listing exactly the enabled modules.
+set(NOVA_UMBRELLA_CONTENT "")
+foreach(mod IN LISTS NOVA_ENABLED_MODULES)
+  string(TOUPPER "${mod}" upper)
+  string(APPEND NOVA_UMBRELLA_CONTENT "#define NOVA_HAVE_MODULE_${upper} 1\n")
+endforeach()
+string(APPEND NOVA_UMBRELLA_CONTENT "\n")
+foreach(header IN LISTS NOVA_ENABLED_HEADERS)
+  get_filename_component(hname "${header}" NAME)
+  string(APPEND NOVA_UMBRELLA_CONTENT "#include <novadev/${hname}>\n")
+endforeach()
+set(NOVA_GENERATED_INCLUDE_DIR "${CMAKE_CURRENT_BINARY_DIR}/include")
+configure_file(include/novadev/novadev.h.in "${NOVA_GENERATED_INCLUDE_DIR}/novadev/novadev.h" @ONLY)
+list(APPEND NOVA_ENABLED_HEADERS "${NOVA_GENERATED_INCLUDE_DIR}/novadev/novadev.h")
 
 # ---------------------------------------------------------------------------
 # Library targets
@@ -154,6 +178,7 @@ function(nova_configure_library target kind)
   target_include_directories(${target}
     PUBLIC
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+      $<BUILD_INTERFACE:${NOVA_GENERATED_INCLUDE_DIR}>
       $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     PRIVATE
       ${CMAKE_CURRENT_SOURCE_DIR}/src)

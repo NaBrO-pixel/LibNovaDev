@@ -12,6 +12,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #if defined(NOVA_OS_DARWIN) || defined(NOVA_OS_FREEBSD)
 #  include <xlocale.h>
@@ -161,6 +162,213 @@ size_t nova__utf8_encode(uint32_t cp, char *out)
     }
     return 0;
 }
+
+/* ========================================================================== */
+/* Integer parsing                                                            */
+/* ========================================================================== */
+
+static int nova__digit_value(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'z') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'Z') return c - 'A' + 10;
+    return 99;
+}
+
+/* Parse the magnitude after an optional sign has been consumed. */
+static nova_status nova__parse_magnitude(const char *s, size_t n, size_t i, uint64_t limit, uint64_t *out)
+{
+    unsigned base = 10;
+    uint64_t acc = 0;
+    bool any = false, last_was_digit = false;
+
+    if (n - i >= 2 && s[i] == '0') {
+        char p = nova__ascii_lower(s[i + 1]);
+        if (p == 'x') base = 16;
+        else if (p == 'o') base = 8;
+        else if (p == 'b') base = 2;
+        if (base != 10) {
+            i += 2;
+        }
+    }
+    for (; i < n; i++) {
+        int d;
+        if (s[i] == '_') {
+            /* Separators only between digits. */
+            if (!last_was_digit || i + 1 >= n) {
+                return NOVA_ERR_PARSE;
+            }
+            last_was_digit = false;
+            continue;
+        }
+        d = nova__digit_value(s[i]);
+        if (d >= (int)base) {
+            return NOVA_ERR_PARSE;
+        }
+        if (acc > (limit - (uint64_t)d) / base) {
+            return NOVA_ERR_OUT_OF_RANGE;
+        }
+        acc = acc * base + (uint64_t)d;
+        any = true;
+        last_was_digit = true;
+    }
+    if (!any || !last_was_digit) {
+        return NOVA_ERR_PARSE;
+    }
+    *out = acc;
+    return NOVA_OK;
+}
+
+nova_status nova__parse_int64(const char *s, size_t n, int64_t *out)
+{
+    size_t i = 0;
+    bool neg = false;
+    uint64_t acc = 0;
+    nova_status st;
+
+    if (i < n && (s[i] == '+' || s[i] == '-')) {
+        neg = s[i] == '-';
+        i++;
+    }
+    st = nova__parse_magnitude(s, n, i, neg ? (uint64_t)INT64_MAX + 1u : (uint64_t)INT64_MAX, &acc);
+    if (st != NOVA_OK) {
+        return st;
+    }
+    if (neg) {
+        /* acc <= 2^63; compute -acc without signed overflow. */
+        *out = acc == (uint64_t)INT64_MAX + 1u ? INT64_MIN : -(int64_t)acc;
+    } else {
+        *out = (int64_t)acc;
+    }
+    return NOVA_OK;
+}
+
+nova_status nova__parse_uint64(const char *s, size_t n, uint64_t *out)
+{
+    size_t i = 0;
+    if (i < n && s[i] == '+') {
+        i++;
+    }
+    return nova__parse_magnitude(s, n, i, UINT64_MAX, out);
+}
+
+/* ========================================================================== */
+/* Hashing                                                                    */
+/* ========================================================================== */
+
+static uint64_t nova__load64(const unsigned char *p)
+{
+    uint64_t v;
+    memcpy(&v, p, 8); /* native byte order: hashes are not portable across endianness */
+    return v;
+}
+
+static uint64_t nova__mum(uint64_t a, uint64_t b)
+{
+    /* 64x64 -> 128-bit multiply, folded with xor. Portable implementation. */
+    uint64_t a_lo = a & 0xFFFFFFFFu, a_hi = a >> 32;
+    uint64_t b_lo = b & 0xFFFFFFFFu, b_hi = b >> 32;
+    uint64_t p0 = a_lo * b_lo, p1 = a_lo * b_hi, p2 = a_hi * b_lo, p3 = a_hi * b_hi;
+    uint64_t mid = (p0 >> 32) + (p1 & 0xFFFFFFFFu) + (p2 & 0xFFFFFFFFu);
+    uint64_t lo = (p0 & 0xFFFFFFFFu) | (mid << 32);
+    uint64_t hi = p3 + (p1 >> 32) + (p2 >> 32) + (mid >> 32);
+    return lo ^ hi;
+}
+
+uint64_t nova__hash64(const void *data, size_t n, uint64_t seed)
+{
+    static const uint64_t k0 = 0xa0761d6478bd642full, k1 = 0xe7037ed1a0b428dbull, k2 = 0x8ebc6af09c88c6e3ull;
+    const unsigned char *p = (const unsigned char *)data;
+    uint64_t h = seed ^ nova__mum(seed ^ k0, (uint64_t)n ^ k1);
+    size_t left = n;
+
+    while (left >= 16) {
+        h = nova__mum(nova__load64(p) ^ k1 ^ h, nova__load64(p + 8) ^ k2);
+        p += 16;
+        left -= 16;
+    }
+    if (left >= 8) {
+        h = nova__mum(nova__load64(p) ^ k1 ^ h, k2 ^ (uint64_t)left);
+        p += 8;
+        left -= 8;
+    }
+    if (left > 0) {
+        uint64_t tail = 0;
+        size_t k;
+        for (k = 0; k < left; k++) {
+            tail |= (uint64_t)p[k] << (8 * k);
+        }
+        h = nova__mum(tail ^ k2 ^ h, k0 ^ (uint64_t)left);
+    }
+    return nova__mix64(h ^ (uint64_t)n);
+}
+
+static nova__once_flag nova__seed_once = NOVA__ONCE_INIT;
+static nova__mutex nova__seed_lock;
+static uint64_t nova__seed_counter;
+
+static void nova__seed_init(void)
+{
+    (void)nova__mutex_init(&nova__seed_lock);
+}
+
+uint64_t nova__hash_seed(void)
+{
+    int local = 0;
+    uint64_t c, t;
+    nova__call_once(&nova__seed_once, nova__seed_init);
+    nova__mutex_lock(&nova__seed_lock);
+    c = ++nova__seed_counter;
+    nova__mutex_unlock(&nova__seed_lock);
+    t = (uint64_t)clock() ^ ((uint64_t)time(NULL) << 20);
+    return nova__mix64(c * 0x9E3779B97F4A7C15ull ^ (uint64_t)(uintptr_t)&local ^ nova__mix64(t));
+}
+
+/* ========================================================================== */
+/* Mutex                                                                      */
+/* ========================================================================== */
+
+#if defined(NOVA_OS_WINDOWS)
+bool nova__mutex_init(nova__mutex *m)
+{
+    InitializeSRWLock(m);
+    return true;
+}
+void nova__mutex_destroy(nova__mutex *m)
+{
+    NOVA_UNUSED(m); /* SRW locks need no destruction */
+}
+void nova__mutex_lock(nova__mutex *m)
+{
+    AcquireSRWLockExclusive(m);
+}
+void nova__mutex_unlock(nova__mutex *m)
+{
+    ReleaseSRWLockExclusive(m);
+}
+#else
+bool nova__mutex_init(nova__mutex *m)
+{
+    return pthread_mutex_init(m, NULL) == 0;
+}
+void nova__mutex_destroy(nova__mutex *m)
+{
+    (void)pthread_mutex_destroy(m);
+}
+void nova__mutex_lock(nova__mutex *m)
+{
+    /* Fails only on misuse (EDEADLK/EINVAL); that is a library bug. */
+    if (pthread_mutex_lock(m) != 0) {
+        abort();
+    }
+}
+void nova__mutex_unlock(nova__mutex *m)
+{
+    if (pthread_mutex_unlock(m) != 0) {
+        abort();
+    }
+}
+#endif
 
 /* ========================================================================== */
 /* Locale-independent numbers                                                 */

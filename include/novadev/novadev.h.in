@@ -1,0 +1,15 @@
+/*
+ * libNovaDev - novadev.h (generated from novadev.h.in by the build system)
+ *
+ * Umbrella header: includes the public header of every module that was
+ * enabled when this copy of the library was built, and defines
+ * NOVA_HAVE_MODULE_<NAME> as 1 for each of them. Including individual module
+ * headers instead is equally supported and keeps compile times down.
+ *
+ * SPDX-License-Identifier: MIT
+ */
+#ifndef NOVADEV_NOVADEV_H
+#define NOVADEV_NOVADEV_H
+
+@NOVA_UMBRELLA_CONTENT@
+#endif /* NOVADEV_NOVADEV_H */

@@ -13,7 +13,7 @@ test_env.set('UBSAN_OPTIONS', 'print_stacktrace=1:halt_on_error=1')
 test_env.set('TSAN_OPTIONS', 'halt_on_error=1:allocator_may_return_null=1')
 
 foreach variant, dep : variants
-  foreach t : ['test_core', 'test_config', 'test_errors']
+  foreach t : ['test_core', 'test_config', 'test_errors', 'test_memory']
     exe = executable('@0@-@1@'.format(t, variant), '@0@.c'.format(t),
       dependencies: [dep, threads_dep])
     test('@0@-@1@'.format(t, variant), exe, env: test_env, suite: variant, timeout: 120)

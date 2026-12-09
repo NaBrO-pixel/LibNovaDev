@@ -116,6 +116,62 @@ bool nova__utf8_validate(const char *s, size_t n, size_t *bad_offset);
 /** Encode a code point as UTF-8 into out (>= 4 bytes). Returns bytes written, 0 if invalid. */
 size_t nova__utf8_encode(uint32_t cp, char *out);
 
+/**
+ * Parse exactly s[0..n) as int64: optional sign, decimal or 0x/0o/0b prefix,
+ * '_' separators between digits. No whitespace.
+ * @return NOVA_OK, NOVA_ERR_PARSE or NOVA_ERR_OUT_OF_RANGE (no error recorded).
+ */
+nova_status nova__parse_int64(const char *s, size_t n, int64_t *out);
+
+/** Like nova__parse_int64 for unsigned values (a '-' sign is rejected). */
+nova_status nova__parse_uint64(const char *s, size_t n, uint64_t *out);
+
+/* -------------------------------------------------------------------------- */
+/* Hashing                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Fast non-cryptographic 64-bit hash of n bytes with a seed. Processes 8
+ * bytes per step with multiply/xor-shift mixing and a splitmix64
+ * finaliser. Not suitable for security purposes.
+ */
+uint64_t nova__hash64(const void *data, size_t n, uint64_t seed);
+
+/** Final mixing of a 64-bit value (splitmix64 finaliser). */
+static inline uint64_t nova__mix64(uint64_t x)
+{
+    x ^= x >> 30;
+    x *= 0xbf58476d1ce4e5b9ull;
+    x ^= x >> 27;
+    x *= 0x94d049bb133111ebull;
+    x ^= x >> 31;
+    return x;
+}
+
+/**
+ * A per-call varying seed for hash tables (mixes a global counter, the
+ * address of a stack variable and a clock reading). Hinders accidental
+ * worst cases and casual collision attacks; it is NOT a secure random
+ * source.
+ */
+uint64_t nova__hash_seed(void);
+
+/* -------------------------------------------------------------------------- */
+/* Mutex (internal; the public threading module arrives in Phase 5)           */
+/* -------------------------------------------------------------------------- */
+
+#if defined(NOVA_OS_WINDOWS)
+typedef SRWLOCK nova__mutex;
+#else
+typedef pthread_mutex_t nova__mutex;
+#endif
+
+/** Initialise a non-recursive mutex. Returns false on failure. */
+bool nova__mutex_init(nova__mutex *m);
+void nova__mutex_destroy(nova__mutex *m);
+void nova__mutex_lock(nova__mutex *m);
+void nova__mutex_unlock(nova__mutex *m);
+
 /* -------------------------------------------------------------------------- */
 /* Locale-independent number conversion                                       */
 /* -------------------------------------------------------------------------- */

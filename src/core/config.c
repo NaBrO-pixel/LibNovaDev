@@ -417,69 +417,6 @@ nova_status nova_config_get(const nova_config *cfg, const char *key, const char 
     return NOVA_OK;
 }
 
-static int nova_digit_value(char c)
-{
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'z') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'Z') return c - 'A' + 10;
-    return 99;
-}
-
-static nova_status nova_parse_int64(const char *s, size_t n, int64_t *out)
-{
-    size_t i = 0;
-    bool neg = false;
-    unsigned base = 10;
-    uint64_t acc = 0, limit;
-    bool any = false, last_was_digit = false;
-
-    if (i < n && (s[i] == '+' || s[i] == '-')) {
-        neg = s[i] == '-';
-        i++;
-    }
-    if (n - i >= 2 && s[i] == '0') {
-        char p = nova__ascii_lower(s[i + 1]);
-        if (p == 'x') base = 16;
-        else if (p == 'o') base = 8;
-        else if (p == 'b') base = 2;
-        if (base != 10) {
-            i += 2;
-        }
-    }
-    limit = neg ? (uint64_t)INT64_MAX + 1u : (uint64_t)INT64_MAX;
-    for (; i < n; i++) {
-        int d;
-        if (s[i] == '_') {
-            /* Separators only between digits. */
-            if (!last_was_digit || i + 1 >= n) {
-                return NOVA_ERR_PARSE;
-            }
-            last_was_digit = false;
-            continue;
-        }
-        d = nova_digit_value(s[i]);
-        if (d >= (int)base) {
-            return NOVA_ERR_PARSE;
-        }
-        if (acc > (limit - (uint64_t)d) / base) {
-            return NOVA_ERR_OUT_OF_RANGE;
-        }
-        acc = acc * base + (uint64_t)d;
-        any = true;
-        last_was_digit = true;
-    }
-    if (!any || !last_was_digit) {
-        return NOVA_ERR_PARSE;
-    }
-    if (neg) {
-        /* acc <= 2^63; compute -acc without signed overflow. */
-        *out = acc == (uint64_t)INT64_MAX + 1u ? INT64_MIN : -(int64_t)acc;
-    } else {
-        *out = (int64_t)acc;
-    }
-    return NOVA_OK;
-}
-
 nova_status nova_config_get_int(const nova_config *cfg, const char *key, int64_t *out)
 {
     const nova_config_entry *e;
@@ -492,7 +429,7 @@ nova_status nova_config_get_int(const nova_config *cfg, const char *key, int64_t
     if (e == NULL) {
         return st;
     }
-    st = nova_parse_int64(e->value, e->value_len, &v);
+    st = nova__parse_int64(e->value, e->value_len, &v);
     if (st == NOVA_ERR_PARSE) {
         return NOVA_ERROR(st, "value of '%s' is not an integer: '%s'", key, e->value);
     }
@@ -568,7 +505,7 @@ int64_t nova_config_get_int_or(const nova_config *cfg, const char *key, int64_t 
 {
     const nova_config_entry *e = nova_config_lookup(cfg, key);
     int64_t v;
-    if (e == NULL || nova_parse_int64(e->value, e->value_len, &v) != NOVA_OK) {
+    if (e == NULL || nova__parse_int64(e->value, e->value_len, &v) != NOVA_OK) {
         return fallback;
     }
     return v;

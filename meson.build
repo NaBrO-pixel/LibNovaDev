@@ -91,6 +91,18 @@ modules = {
     'src/errors/error.c',
     'src/errors/stacktrace.c',
   ),
+  'memory': files(
+    'src/memory/heap.c',
+    'src/memory/arena.c',
+    'src/memory/pool.c',
+    'src/memory/tracker.c',
+  ),
+}
+# Public header of each module (in dependency order).
+module_headers = {
+  'core': 'core.h',
+  'errors': 'errors.h',
+  'memory': 'memory.h',
 }
 lib_sources = []
 foreach name, srcs : modules
@@ -98,11 +110,18 @@ foreach name, srcs : modules
   private_args += '-DNOVA_HAVE_MODULE_@0@=1'.format(name.to_upper())
 endforeach
 
-public_headers = files(
-  'include/novadev/novadev.h',
-  'include/novadev/core.h',
-  'include/novadev/errors.h',
-)
+public_headers = []
+umbrella = ''
+foreach name, h : module_headers
+  public_headers += files('include/novadev/' + h)
+  umbrella += '#define NOVA_HAVE_MODULE_@0@ 1\n'.format(name.to_upper())
+endforeach
+umbrella += '\n'
+foreach name, h : module_headers
+  umbrella += '#include <novadev/@0@>\n'.format(h)
+endforeach
+# Generated umbrella header (include/novadev/novadev.h in the build tree).
+subdir('include/novadev')
 inc = include_directories('include')
 src_inc = include_directories('src')
 
@@ -157,7 +176,7 @@ else
 endif
 meson.override_dependency('novadev', novadev_dep)
 
-install_headers(public_headers, subdir: 'novadev')
+install_headers(public_headers, umbrella_h, subdir: 'novadev')
 
 pkg = import('pkgconfig')
 if build_shared
