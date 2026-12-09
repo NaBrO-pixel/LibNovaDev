@@ -42,7 +42,7 @@ sudo cmake --install build
 | `NOVA_WARNINGS_AS_ERRORS` | `OFF` | `-Werror` / `/WX` (CI uses `ON`). |
 | `NOVA_SANITIZE` | empty | e.g. `address,undefined` or `thread` (GCC/Clang); `address` on MSVC. |
 | `NOVA_INSTALL` | `ON` when top-level | Generate install rules. |
-| `NOVA_MODULE_<NAME>` | `ON` | Per-module selection; appears as optional modules are added (Phase 2+). `core` and `errors` are always built. |
+| `NOVA_MODULE_<NAME>` | `ON` | Per-module selection: `NOVA_MODULE_MEMORY`, `NOVA_MODULE_STRINGS`, `NOVA_MODULE_COLLECTIONS`. `core` and `errors` are always built. Disabling a module that an enabled module depends on is a configure error. The generated `<novadev/novadev.h>` includes only the enabled modules and defines `NOVA_HAVE_MODULE_<NAME>` for each. The Meson build always builds every module. |
 
 Installed files (GNUInstallDirs layout):
 

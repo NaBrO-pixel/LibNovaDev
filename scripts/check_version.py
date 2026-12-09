@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Verify that every place recording the library version agrees.
 
-The single source of truth is include/novadev/core.h; meson.build and the
-latest CHANGELOG.md release heading must match it.
+The single source of truth is include/novadev/core.h; meson.build, the
+latest CHANGELOG.md release heading and the MAJOR.MINOR requested by the
+install-test consumer (tests/consumer) must match it.
 """
 import pathlib
 import re
@@ -28,6 +29,11 @@ changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
 m = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog, re.M)
 if not m or m.group(1) != version:
     errors.append("latest CHANGELOG.md release %r != core.h %r" % (m.group(1) if m else None, version))
+
+consumer = (root / "tests/consumer/CMakeLists.txt").read_text(encoding="utf-8")
+m = re.search(r"find_package\(NovaDev (\d+\.\d+) REQUIRED\)", consumer)
+if not m or m.group(1) != "%s.%s" % (parts[0], parts[1]):
+    errors.append("tests/consumer requests NovaDev %r, expected %s.%s" % (m.group(1) if m else None, parts[0], parts[1]))
 
 if errors:
     sys.exit("\n".join(errors))

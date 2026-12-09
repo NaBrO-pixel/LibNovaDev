@@ -2,7 +2,7 @@
 #   cmake -S tests/consumer -B <dir> -DCMAKE_PREFIX_PATH=<install prefix> [-DNovaDev_USE_STATIC=ON]
 cmake_minimum_required(VERSION 3.16)
 project(NovaDevConsumer LANGUAGES C)
-find_package(NovaDev 0.1 REQUIRED)
+find_package(NovaDev 0.2 REQUIRED)
 add_executable(consumer main.c)
 target_link_libraries(consumer PRIVATE NovaDev::novadev)
 if(TARGET NovaDev::static)

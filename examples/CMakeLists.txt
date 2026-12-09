@@ -2,6 +2,12 @@ set(NOVA_EXAMPLES
   error_handling
   configuration
   platform_info)
+if("memory" IN_LIST NOVA_ENABLED_MODULES AND "strings" IN_LIST NOVA_ENABLED_MODULES)
+  list(APPEND NOVA_EXAMPLES memory_arena)
+endif()
+if("strings" IN_LIST NOVA_ENABLED_MODULES AND "collections" IN_LIST NOVA_ENABLED_MODULES)
+  list(APPEND NOVA_EXAMPLES word_count)
+endif()
 
 foreach(ex IN LISTS NOVA_EXAMPLES)
   add_executable(example_${ex} ${ex}.c)

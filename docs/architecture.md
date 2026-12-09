@@ -39,9 +39,9 @@ ABI. Each is promoted to a public API only when its module is implemented
 
 ```
 core <-> errors          (Phase 1, always built; mutually dependent by design)
-memory      -> core                                   (Phase 2)
-strings     -> core, memory                           (Phase 2)
-collections -> core, memory                           (Phase 2)
+memory      -> core, errors                           (Phase 2, optional)
+strings     -> core, errors                           (Phase 2, optional)
+collections -> core, errors                           (Phase 2, optional)
 time        -> core                                   (Phase 3)
 filesystem  -> core, memory, strings                  (Phase 3)
 logging     -> core, time, filesystem, threading*     (Phase 3)
@@ -115,8 +115,8 @@ exported. Internal helpers use the reserved `nova__` prefix.
 
 | Phase | Scope | Status |
 |-------|-------|--------|
-| 1 | Core architecture, build systems, types, status codes, errors, configuration | **Complete** (this release) |
-| 2 | Memory (tracking, statistics, leak detection, arenas, pools), strings, collections | Planned |
+| 1 | Core architecture, build systems, types, status codes, errors, configuration | **Complete** (0.1.0) |
+| 2 | Memory (tracking, statistics, leak detection, arenas, pools), strings, collections | **Complete** (0.2.0) |
 | 3 | Filesystem, time, logging | Planned |
 | 4 | JSON (RFC 8259 parser, writer, DOM, streaming) | Planned |
 | 5 | Threading and async | Planned |

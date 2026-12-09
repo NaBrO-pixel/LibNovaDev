@@ -14,9 +14,9 @@ compression — the code every project otherwise rewrites.
 * **Verified**: strict warnings as errors, ASan/UBSan/TSan, Valgrind,
   out-of-memory injection, static *and* shared builds tested in CI.
 
-> **Status: 0.1.0 — Phase 1 of 8.** The core and errors modules are
-> complete and tested. Other modules are not yet implemented; see the
-> [roadmap](docs/architecture.md#phases). Pre-1.0 releases may change the
+> **Status: 0.2.0 — Phase 2 of 8.** The core, errors, memory, strings and
+> collections modules are complete and tested. Other modules are not yet
+> implemented; see the [roadmap](docs/architecture.md#phases). Pre-1.0 releases may change the
 > API/ABI between minor versions.
 
 ## Modules
@@ -25,7 +25,9 @@ compression — the code every project otherwise rewrites.
 |---|---|---|
 | Core: version, platform detection, macros, status codes, allocators, configuration | `novadev/core.h` | ✅ 0.1 |
 | Errors: context, propagation, diagnostics, stack traces, assertions | `novadev/errors.h` | ✅ 0.1 |
-| Memory, strings, collections | — | Phase 2 |
+| Memory: wrappers, secure zero, arenas, pools, tracking allocator (statistics, leaks, overruns) | `novadev/memory.h` | ✅ 0.2 |
+| Strings: views, growable strings, bounded C-string helpers, UTF-8/UTF-16 | `novadev/strings.h` | ✅ 0.2 |
+| Collections: dynamic array, deque, intrusive list, hash map/set | `novadev/collections.h` | ✅ 0.2 |
 | Filesystem, time, logging | — | Phase 3 |
 | JSON | — | Phase 4 |
 | Threading, async | — | Phase 5 |
@@ -87,7 +89,9 @@ Full instructions, options and per-distribution commands:
 * [Quick start](docs/quickstart.md)
 * [Building and installing](docs/building.md)
 * [API conventions: naming, errors, ownership, thread safety, ABI](docs/api-conventions.md)
-* Module reference: [core](docs/modules/core.md), [errors](docs/modules/errors.md)
+* Module reference: [core](docs/modules/core.md), [errors](docs/modules/errors.md),
+  [memory](docs/modules/memory.md), [strings](docs/modules/strings.md),
+  [collections](docs/modules/collections.md)
 * [Platform compatibility](docs/platforms.md)
 * [Benchmarks](docs/benchmarks.md)
 * [Architecture and roadmap](docs/architecture.md)

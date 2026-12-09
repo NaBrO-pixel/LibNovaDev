@@ -25,7 +25,7 @@
  * version. The build systems read them; scripts/check_version.py verifies
  * that meson.build and CHANGELOG.md agree. */
 #define NOVA_VERSION_MAJOR 0
-#define NOVA_VERSION_MINOR 1
+#define NOVA_VERSION_MINOR 2
 #define NOVA_VERSION_PATCH 0
 
 #define NOVA_STRINGIFY_(x) #x
