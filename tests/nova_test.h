@@ -22,6 +22,8 @@
 
 #include <novadev/novadev.h>
 
+#include "nt_nodialog.h"
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -115,6 +117,7 @@ static inline int nt_run(const nt_entry *tests, size_t count, int argc, char **a
 {
     const char *filter = argc > 1 ? argv[1] : NULL;
     size_t i, run = 0, failed = 0;
+    nt_disable_crash_dialogs();
     for (i = 0; i < count; i++) {
         if (filter != NULL && strstr(tests[i].name, filter) == NULL) {
             continue;

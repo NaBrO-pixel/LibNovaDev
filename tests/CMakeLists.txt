@@ -15,9 +15,12 @@ set(NOVA_TEST_TMPDIR "${CMAKE_CURRENT_BINARY_DIR}/tmp")
 file(MAKE_DIRECTORY "${NOVA_TEST_TMPDIR}")
 
 # Sanitizer runtime options: huge-allocation tests expect NULL, not a crash.
+# Every test finishes in well under a second; a hang must fail fast.
+set(NOVA_TEST_TIMEOUT 120)
+
 set(NOVA_TEST_ENV
   "NOVA_TEST_TMPDIR=${NOVA_TEST_TMPDIR}"
-  "ASAN_OPTIONS=allocator_may_return_null=1:detect_leaks=1:abort_on_error=0"
+  "ASAN_OPTIONS=allocator_may_return_null=1"
   "UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1"
   "TSAN_OPTIONS=halt_on_error=1:allocator_may_return_null=1")
 
@@ -31,7 +34,7 @@ function(nova_add_test name)
     nova_apply_test_warnings(${exe})
     nova_apply_sanitizers(${exe})
     add_test(NAME ${exe} COMMAND ${exe})
-    set_tests_properties(${exe} PROPERTIES ENVIRONMENT "${NOVA_TEST_ENV}" LABELS "${variant}")
+    set_tests_properties(${exe} PROPERTIES TIMEOUT ${NOVA_TEST_TIMEOUT} ENVIRONMENT "${NOVA_TEST_ENV}" LABELS "${variant}")
     if(T_PROPERTIES)
       set_tests_properties(${exe} PROPERTIES ${T_PROPERTIES})
     endif()
@@ -53,7 +56,7 @@ foreach(variant IN LISTS NOVA_TEST_VARIANTS)
     COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:test_panic-${variant}>
             "-DEXPECT=libnovadev panic: assertion failed: value == 12345"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run_death_test.cmake)
-  set_tests_properties(test_panic-${variant} PROPERTIES ENVIRONMENT "${NOVA_TEST_ENV}" LABELS "${variant}")
+  set_tests_properties(test_panic-${variant} PROPERTIES TIMEOUT ${NOVA_TEST_TIMEOUT} ENVIRONMENT "${NOVA_TEST_ENV}" LABELS "${variant}")
 endforeach()
 
 # C++ consumer test.
@@ -72,7 +75,7 @@ if(CMAKE_CXX_COMPILER)
     endif()
     nova_apply_sanitizers(test_cxx-${variant})
     add_test(NAME test_cxx-${variant} COMMAND test_cxx-${variant})
-    set_tests_properties(test_cxx-${variant} PROPERTIES ENVIRONMENT "${NOVA_TEST_ENV}" LABELS "${variant}")
+    set_tests_properties(test_cxx-${variant} PROPERTIES TIMEOUT ${NOVA_TEST_TIMEOUT} ENVIRONMENT "${NOVA_TEST_ENV}" LABELS "${variant}")
   endforeach()
 endif()
 

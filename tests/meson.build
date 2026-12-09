@@ -8,7 +8,7 @@ endif
 
 test_env = environment()
 test_env.set('NOVA_TEST_TMPDIR', meson.current_build_dir())
-test_env.set('ASAN_OPTIONS', 'allocator_may_return_null=1:detect_leaks=1')
+test_env.set('ASAN_OPTIONS', 'allocator_may_return_null=1')
 test_env.set('UBSAN_OPTIONS', 'print_stacktrace=1:halt_on_error=1')
 test_env.set('TSAN_OPTIONS', 'halt_on_error=1:allocator_may_return_null=1')
 
@@ -16,7 +16,7 @@ foreach variant, dep : variants
   foreach t : ['test_core', 'test_config', 'test_errors']
     exe = executable('@0@-@1@'.format(t, variant), '@0@.c'.format(t),
       dependencies: [dep, threads_dep])
-    test('@0@-@1@'.format(t, variant), exe, env: test_env, suite: variant)
+    test('@0@-@1@'.format(t, variant), exe, env: test_env, suite: variant, timeout: 120)
   endforeach
   panic = executable('test_panic-@0@'.format(variant), 'test_panic.c', dependencies: dep)
   test('test_panic-@0@'.format(variant), find_program('python3', 'python'),

@@ -2,6 +2,8 @@
 // (extern "C" linkage, no C-only constructs in inline functions/macros).
 #include <novadev/novadev.h>
 
+#include "nt_nodialog.h"
+
 #include <cstdio>
 #include <cstring>
 
@@ -33,6 +35,7 @@ void check(bool ok, const char *what)
 
 int main()
 {
+    nt_disable_crash_dialogs();
     check(nova_version_compatible(NOVA_VERSION), "version compatible");
     check(std::strcmp(nova_status_name(NOVA_ERR_PARSE), "NOVA_ERR_PARSE") == 0, "status name");
 
