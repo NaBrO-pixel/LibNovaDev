@@ -50,6 +50,7 @@ nova_add_test(test_core SOURCES test_core.c)
 nova_add_test(test_config SOURCES test_config.c)
 nova_add_test(test_errors SOURCES test_errors.c)
 nova_add_test(test_memory SOURCES test_memory.c MODULES memory)
+nova_add_test(test_strings SOURCES test_strings.c MODULES strings memory)
 # Death test: the program must abort with a diagnostic. Run through a CMake
 # script because CTest treats an abort as failure regardless of output.
 foreach(variant IN LISTS NOVA_TEST_VARIANTS)

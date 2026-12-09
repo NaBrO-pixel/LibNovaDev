@@ -184,6 +184,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # The developer environment puts the MSVC tools directory, which holds
+      # clang_rt.asan_dynamic-x86_64.dll, on PATH. Without it the loader
+      # cannot start any instrumented executable and waits on an error dialog.
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
       - run: cmake -S . -B build -A x64 -DNOVA_SANITIZE=address
       - run: cmake --build build --config Debug --parallel
       - run: ctest --test-dir build -C Debug --output-on-failure --timeout 300

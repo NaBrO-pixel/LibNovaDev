@@ -180,7 +180,7 @@ static nova_status nova__parse_magnitude(const char *s, size_t n, size_t i, uint
 {
     unsigned base = 10;
     uint64_t acc = 0;
-    bool any = false, last_was_digit = false;
+    bool any = false, last_was_digit = false, overflow = false;
 
     if (n - i >= 2 && s[i] == '0') {
         char p = nova__ascii_lower(s[i + 1]);
@@ -205,15 +205,20 @@ static nova_status nova__parse_magnitude(const char *s, size_t n, size_t i, uint
         if (d >= (int)base) {
             return NOVA_ERR_PARSE;
         }
-        if (acc > (limit - (uint64_t)d) / base) {
-            return NOVA_ERR_OUT_OF_RANGE;
+        /* Keep scanning after an overflow so that syntax errors win. */
+        if (overflow || acc > (limit - (uint64_t)d) / base) {
+            overflow = true;
+        } else {
+            acc = acc * base + (uint64_t)d;
         }
-        acc = acc * base + (uint64_t)d;
         any = true;
         last_was_digit = true;
     }
     if (!any || !last_was_digit) {
         return NOVA_ERR_PARSE;
+    }
+    if (overflow) {
+        return NOVA_ERR_OUT_OF_RANGE;
     }
     *out = acc;
     return NOVA_OK;

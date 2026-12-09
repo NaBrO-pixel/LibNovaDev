@@ -153,6 +153,15 @@ nova_module(memory
   HEADERS include/novadev/memory.h
   DEPENDS core errors)
 
+nova_module(strings
+  SOURCES
+    src/strings/strview.c
+    src/strings/string.c
+    src/strings/cstr.c
+    src/strings/utf8.c
+  HEADERS include/novadev/strings.h
+  DEPENDS core errors)
+
 nova_resolve_modules()
 
 # Umbrella header listing exactly the enabled modules.

@@ -97,12 +97,19 @@ modules = {
     'src/memory/pool.c',
     'src/memory/tracker.c',
   ),
+  'strings': files(
+    'src/strings/strview.c',
+    'src/strings/string.c',
+    'src/strings/cstr.c',
+    'src/strings/utf8.c',
+  ),
 }
 # Public header of each module (in dependency order).
 module_headers = {
   'core': 'core.h',
   'errors': 'errors.h',
   'memory': 'memory.h',
+  'strings': 'strings.h',
 }
 lib_sources = []
 foreach name, srcs : modules
